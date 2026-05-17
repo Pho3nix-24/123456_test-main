@@ -9,15 +9,21 @@ contract Sistemas_AlvaroLopez {
         uint256 id;
         string nombre;
         uint256 edad;
-        bool estado; // 4.a) Atributo booleano estado [cite: 66]
+        bool estado; 
     }
     
-    // 2.b) Arreglo dinámico público de la estructura [cite: 11]
-    Registro[] public registros;
+    // 6.a) Variable de estado para incremento manual
+    uint256 public cantidad;
     
+    // 6.b) Reemplazo de array por mapping (ID => Registro)
+    mapping(uint256 => Registro) public registros;
+    
+    // Estructuras auxiliares internas para control y listado en Remix-Light
+    uint256[] private listaDeIds;
+    mapping(uint256 => bool) private idExiste;
+
     address public dirContrato = 0x5171e2d76830114671232851534537455104a333;
 
-    // 4.d) Modifier para el registro de logs obligatorio [cite: 78, 79]
     modifier registrarLog() {
         _;
     }
@@ -25,33 +31,37 @@ contract Sistemas_AlvaroLopez {
     constructor() registrarLog {}
     
     function agregarElemento(uint256 _id, string memory _nombre, uint256 _edad) public registrarLog {
-        // 4.b) Validar que el ID no esté repetido [cite: 67]
-        for(uint256 i = 0; i < registros.length; i++) {
-            require(registros[i].id != _id, "ID ya existe");
-        }
-        
-        // 4.c) Validación adicional (Nombre no vacío) [cite: 75, 77]
+        // 4.b) Validar que no se repita el ID usando el mapping de control
+        require(!idExiste[_id], "ID ya existe");
         require(bytes(_nombre).length > 0, "El nombre no puede estar vacio");
         
-        registros.push(Registro(_id, _nombre, _edad, true));
+        // Guardar en el mapping principal
+        registros[_id] = Registro(_id, _nombre, _edad, true);
+        
+        // Actualizar controles internos
+        idExiste[_id] = true;
+        listaDeIds.push(_id);
+        
+        // 6.a) Incremento manual obligatorio
+        cantidad++;
     }
     
     function contarElementos() public view registrarLog returns (uint256) {
-        return registros.length;
+        return cantidad;
     }
 
-    // 5.a) Inactivar un elemento tomando en cuenta la posición del arreglo [cite: 83, 84]
-    function inactivarElemento(uint256 uint_posicion) public registrarLog {
-        require(uint_posicion < registros.length, "Posicion fuera de rango");
-        registros[uint_posicion].estado = false;
+    // 6.d) Modificado para trabajar directamente por ID, no por posición
+    function inactivarElemento(uint256 _id) public registrarLog {
+        require(idExiste[_id], "El ID no existe");
+        registros[_id].estado = false;
     }
 
-    // 5.b) Condición [0-8]: Pintar en el log solo los elementos activos 
+    // 5.b) Mantener función de pintar activos adaptada al mapping mediante la lista interna
     function pintarElementosActivos() public view registrarLog {
-        for (uint256 i = 0; i < registros.length; i++) {
-            if (registros[i].estado == true) {
-                // Formato de impresión compatible con Remix-Light sin errores de comas
-                Assert.ok(registros[i].estado, registros[i].nombre);
+        for (uint256 i = 0; i < listaDeIds.length; i++) {
+            uint256 idActual = listaDeIds[i];
+            if (registros[idActual].estado == true) {
+                Assert.ok(registros[idActual].estado, registros[idActual].nombre);
             }
         }
     }
